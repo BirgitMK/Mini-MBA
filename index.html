@@ -338,7 +338,7 @@ h1 em{font-style:italic;color:var(--accent)}
         el("div", null,
           el("p", {class:"cover-eyebrow"}, "Mini-MBA · A case course in business fluency"),
           el("h1", {class:"cover-title"}, "Cyber expert to ", el("em", null, "C-level advisor")),
-          el("p", {class:"cover-lede"}, "Seventeen real incidents in which a cyber attack, an outage or a deal became a business problem. In each you are the adviser: you trace the problem to its root cause, one concept at a time, and then face the client’s board."),
+          el("p", {class:"cover-lede"}, "Seventeen real incidents in which a cyber attack, an outage or a deal became a business problem. In each you are the expert in the room: you trace the problem to its root cause, one concept at a time, and then make your case to whoever needs the answer, from a client’s CEO to a regulator or your own colleagues."),
           el("div", {class:"cover-facts"},
             el("div", null, el("b", null, String(META.length)), "cases"),
             el("div", null, el("b", null, String(TOTAL_CONCEPTS)), "concept cards"),
@@ -354,7 +354,7 @@ h1 em{font-style:italic;color:var(--accent)}
     const how = el("section", {class:"how", "aria-label":"How each case works"},
       ...[["1", "The scene", "A message, a headline, a deadline. You are the adviser."],
           ["2", "Your preparation", "One business concept per step, with a concept card beside it."],
-          ["3", "The boardroom", "The client asks the opening question; you answer and recommend."],
+          ["3", "The decision", "Someone needs your answer, a client, a regulator or a colleague; you answer and recommend."],
           ["4", "The epilogue", "What really happened, from the companies’ own filings."]]
         .map(([n, t, d]) => el("div", {class:"how-step"}, el("span", {class:"how-n"}, n), el("div", null, el("b", null, t), el("p", null, d)))));
     const themes = THEMES.map(th => el("section", {class:"theme"},
