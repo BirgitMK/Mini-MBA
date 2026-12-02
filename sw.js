@@ -1,5 +1,5 @@
 // Mini-MBA service worker. Change VERSION whenever you upload a new index.html.
-const VERSION = "2026-12-02-2";
+const VERSION = "2026-12-02-4";
 const CACHE = "mini-mba-" + VERSION;
 const FILES = [
   "./",

@@ -128,7 +128,7 @@ h1 em{font-style:italic;color:var(--accent)}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .seg button{font:inherit;font-size:.86rem;font-weight:600;border:none;background:var(--surface);color:var(--muted);padding:8px 12px;cursor:pointer}
 .seg button.on{background:var(--accent-soft);color:var(--ink)}
-.lib{display:grid;grid-template-columns:220px minmax(0,1fr);gap:40px;margin-top:30px;align-items:start}
+.lib{display:grid;grid-template-columns:250px minmax(0,1fr);gap:40px;margin-top:30px;align-items:start}
 .index{position:sticky;top:20px;list-style:none;margin:0;padding:0}
 .index a{display:flex;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:8px;font-size:.88rem;text-decoration:none;color:var(--ink-2)}
 .index a:hover{background:var(--surface)}
@@ -148,6 +148,16 @@ h1 em{font-style:italic;color:var(--accent)}
 .cc svg{width:100%;height:auto;color:var(--muted)}
 .formula{background:var(--bg);border-radius:8px;padding:10px 12px;font-size:.88rem;margin:4px 0 10px;font-variant-numeric:tabular-nums;color:var(--ink)}
 .formula p{margin:0 0 2px;color:var(--ink)}.formula p.eg{color:var(--muted);margin:0 0 8px;font-size:.84rem}.formula p.eg:last-child{margin-bottom:0}
+.lib-theme{margin-bottom:56px;scroll-margin-top:16px}
+.lib-theme-h{display:flex;gap:16px;align-items:baseline;padding-bottom:14px;margin-bottom:22px;border-bottom:2px solid var(--accent)}
+.lib-theme-h .n{font-family:var(--serif);font-size:2rem;color:var(--accent);line-height:1;min-width:1.6em}
+.lib-theme-h h2{font-family:var(--serif);font-weight:600;font-size:1.5rem;margin:0 0 4px}
+.lib-theme-h p{margin:0;color:var(--muted);font-size:.95rem}
+.group-h .cn{font-size:.75rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);white-space:nowrap}
+.group-h h3{font-family:var(--serif);font-weight:600;font-size:1.15rem;margin:0}
+.index .ix-theme{margin-top:12px}.index .ix-theme:first-child{margin-top:0}
+.index .ix-theme b{font-weight:600;color:var(--ink)}
+.index .ix-case a{padding-left:22px;font-size:.84rem}
 .empty{color:var(--muted)}
 .br-input{width:100%;font:inherit;font-size:1rem;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px;resize:vertical}
 .br-select{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
@@ -361,7 +371,7 @@ h1 em{font-style:italic;color:var(--accent)}
         el("a", {class:"tile", href:"#library"},
           el("div", {class:"tile-top"}, el("span", {class:"tile-n"}, "Aa"), el("span", {class:"tile-meta"}, "Reference")),
           el("h3", null, "Concept library"),
-          el("p", {class:"tile-hook"}, "All " + TOTAL_CONCEPTS + " concept cards in one place, searchable, with the ones you’ve met marked."),
+          el("p", {class:"tile-hook"}, "All " + TOTAL_CONCEPTS + " concept cards in one place, sorted by the four themes and searchable."),
           el("div", {class:"tile-foot"}, el("span", {class:"badge"}, metIds().size + " met so far"), el("span", {class:"dur"}, "Open any time")))));
     const foot = el("p", {class:"note", style:"margin-top:28px"}, "Your progress is saved on this device. Live feedback from the executives needs Claude; offline, each case shows a model answer instead. ",
       el("button", {class:"linkbtn", type:"button", onclick:() => { if (confirm("Reset your progress for all cases?")) { progress = {}; save(); renderHome(); } }}, "Reset progress"));
@@ -372,44 +382,51 @@ h1 em{font-style:italic;color:var(--accent)}
   function renderLib(){
     const met = metIds();
     const q = el("input", {class:"search", type:"search", placeholder:"Search concepts, e.g. cash", "aria-label":"Search concepts"});
-    const seg = el("div", {class:"seg", role:"group", "aria-label":"Filter"});
-    [["all", "All"], ["met", "Met"], ["new", "Not yet met"]].forEach(([v, t]) => {
-      const b = el("button", {type:"button", class: libFilter === v ? "on" : ""}, t);
+    const seg = el("div", {class:"seg", role:"group", "aria-label":"Theme"});
+    [["all", "All", "All themes"], ...THEMES.map(th => [th.n, th.n, th.title])].forEach(([v, t, tip]) => {
+      const b = el("button", {type:"button", title:tip, class: libFilter === v ? "on" : ""}, t);
       b.addEventListener("click", () => { libFilter = v; [...seg.children].forEach(x => x.classList.remove("on")); b.classList.add("on"); draw(); });
       seg.append(b);
     });
-    const index = el("ul", {class:"index", "aria-label":"Cases"});
+    const index = el("ul", {class:"index", "aria-label":"Themes and cases"});
     const body = el("div");
+    const jump = (id) => (e) => { e.preventDefault(); const g = $(id); if (g) g.scrollIntoView({behavior:"smooth", block:"start"}); };
     function draw(){
       const term = q.value.trim().toLowerCase();
       body.replaceChildren(); index.replaceChildren();
       let n = 0;
-      META.forEach((m, i) => {
-        const items = CONCEPTS[m.id].filter(c => {
-          const isMet = met.has(m.id + ":" + c.id);
-          if (libFilter === "met" && !isMet) return false;
-          if (libFilter === "new" && isMet) return false;
-          return !term || [c.t, ...c.body, c.cfo, c.why].join(" ").toLowerCase().includes(term);
+      THEMES.forEach(th => {
+        if (libFilter !== "all" && libFilter !== th.n) return;
+        const groups = [];
+        th.ids.forEach(id => {
+          const i = META.findIndex(m => m.id === id); if (i < 0) return;
+          const m = META[i];
+          const items = (CONCEPTS[id] || []).filter(Boolean).filter(c => !term || [c.t, ...c.body, c.cfo, c.why].join(" ").toLowerCase().includes(term));
+          if (items.length) groups.push({m, i, items});
         });
-        if (!items.length) return;
-        n += items.length;
-        index.append(el("li", null, el("a", {href:"#library", onclick:(e) => { e.preventDefault(); const g = $("g-" + m.id); if (g) g.scrollIntoView({behavior:"smooth", block:"start"}); }}, el("b", {style:"font-weight:500"}, (i + 1) + ". " + m.short), el("span", null, String(items.length)))));
-        body.append(el("section", {class:"group", id:"g-" + m.id},
-          el("div", {class:"group-h"}, el("span", {class:"n"}, String(i + 1)), el("h2", null, m.title)),
-          el("div", {class:"cards"}, ...items.map(c => el("article", {class:"cc"},
-            el("div", {class:"top"}, el("h3", null, c.t), met.has(m.id + ":" + c.id) ? el("span", {class:"met"}, "Met") : null),
-            ...c.body.map(t => el("p", null, t)),
-            c.svg ? el("div", {html:c.svg}) : null,
-            el("p", {class:"quote"}, c.cfo),
-            el("p", {class:"why"}, "Why it matters: " + c.why))))));
+        if (!groups.length) return;
+        const count = groups.reduce((s, g) => s + g.items.length, 0);
+        n += count;
+        index.append(el("li", {class:"ix-theme"}, el("a", {href:"#library", onclick:jump("t-" + th.n)}, el("b", null, th.n + ". " + th.title), el("span", null, String(count)))));
+        groups.forEach(({m, i, items}) => index.append(el("li", {class:"ix-case"}, el("a", {href:"#library", onclick:jump("g-" + m.id)}, el("span", {class:"ix-t"}, (i + 1) + ". " + m.short), el("span", null, String(items.length))))));
+        body.append(el("section", {class:"lib-theme", id:"t-" + th.n},
+          el("div", {class:"lib-theme-h"}, el("span", {class:"n"}, th.n), el("div", null, el("h2", null, th.title), el("p", null, th.text))),
+          ...groups.map(({m, i, items}) => el("section", {class:"group", id:"g-" + m.id},
+            el("div", {class:"group-h"}, el("span", {class:"cn"}, "Case " + (i + 1)), el("h3", null, m.title)),
+            el("div", {class:"cards"}, ...items.map(c => el("article", {class:"cc"},
+              el("div", {class:"top"}, el("h3", null, c.t), met.has(m.id + ":" + c.id) ? el("span", {class:"met"}, "Met") : null),
+              ...c.body.map(t => el("p", null, t)),
+              c.svg ? el("div", {html:c.svg}) : null,
+              el("p", {class:"quote"}, c.cfo),
+              el("p", {class:"why"}, "Why it matters: " + c.why))))))));
       });
-      if (!n) body.append(el("p", {class:"empty"}, libFilter === "met" && !term ? "You haven’t met any concepts yet. They appear here as you work through the cases." : "No concept matches your search."));
+      if (!n) body.append(el("p", {class:"empty"}, "No concept matches your search."));
     }
     q.addEventListener("input", draw);
     libView.replaceChildren(el("div", {class:"page"},
       el("header", {class:"lib-head"},
         el("div", null, el("p", {class:"eyebrow"}, "Reference"), el("h1", null, "Concept library"),
-          el("p", {class:"lede", style:"font-size:1.08rem"}, "Every concept card from the cases, grouped by the case that introduces it.")),
+          el("p", {class:"lede", style:"font-size:1.08rem"}, "Every concept card from the cases, sorted into the course’s four themes and the case that introduces it.")),
         el("div", {class:"lib-tools"}, q, seg)),
       el("div", {class:"lib"}, index, body)));
     draw();
@@ -446,8 +463,8 @@ h1 em{font-style:italic;color:var(--accent)}
   const boardView = document.getElementById("boardView");
   const CORE = ["Hypothesis-driven problem solving (issue trees)", "Pyramid principle (situation, complication, resolution)", "Value driver tree (ROIC vs cost of capital)", "Porter’s five forces", "Profit pools", "Sources of competitive advantage", "Three Horizons", "Risk-adjusted value case (expected and tail loss; retain, mitigate, transfer; NPV)", "Real options and stage-gating", "Debiasing: pre-mortems, sunk cost, the hockey stick"];
   const CONCEPT_NAMES = Array.from(new Set(Object.values(CONCEPTS).flat().map(c => c.t)));
-  const CASE_RULES = "You are running “The unscripted boardroom”, the final exercise of a Mini-MBA for an experienced cyber security expert who is becoming a principal at Mandiant (part of Google Cloud). She knows cyber deeply and has learned business language through 14 cases. This exercise has no hints: she must recognise which business concepts apply.\n\nCore frameworks she has learned: " + CORE.join("; ") + ".\n\nConcepts she has learned: " + CONCEPT_NAMES.join("; ") + ".";
-  const CASE_FORMAT = "Write the case in the style of the course: she is always an external adviser, addressed as “you”, in a concrete place and time with a deadline. The opening shows a puzzling symptom, never the explanation. The client executives are competent: they never ask what a finance term means; they ask for her judgment, test her, or disagree with each other. Use roles (CEO, CFO, Chair, CISO, Regulator), never invented quotes from real, named people. Use only facts given in the headline; anything else must be clearly labelled as an assumption. Plain, precise British English, short sentences.";
+  const CASE_RULES = "You are running “The unscripted boardroom”, the final exercise of a Mini-MBA for an experienced cyber security expert who is becoming a principal at Mandiant (part of Google Cloud). He/she knows cyber deeply and has learned business language through 17 cases. This exercise has no hints: he/she must recognise which business concepts apply.\n\nCore frameworks he/she has learned: " + CORE.join("; ") + ".\n\nConcepts he/she has learned: " + CONCEPT_NAMES.join("; ") + ".";
+  const CASE_FORMAT = "Write the case in the style of the course: he/she is always an external adviser, addressed as “you”, in a concrete place and time with a deadline. The opening shows a puzzling symptom, never the explanation. The client executives are competent: they never ask what a finance term means; they ask for his/her judgment, test him/her, or disagree with each other. Use roles (CEO, CFO, Chair, CISO, Regulator), never invented quotes from real, named people. Use only facts given in the headline; anything else must be clearly labelled as an assumption. Plain, precise British English, short sentences.";
 
   let brState = null;
   let brSample = null, brChecked = false;
@@ -515,13 +532,13 @@ h1 em{font-style:italic;color:var(--accent)}
 
   async function buildCase(body, headline, who){
     body.replaceChildren(el("section", {class:"panel", style:"max-width:760px"}, el("p", null, "Building your case… This can take up to a minute.")));
-    const prompt = CASE_RULES + "\n\n" + CASE_FORMAT + "\n\nHeadline she brought:\n\"\"\"" + headline + "\"\"\"\n\nWho is in the room: " + who + ".\n\nReply with only a JSON object with these fields: {\"title\": short case title, \"when\": time and place, \"scene\": 2-3 sentences setting the scene and the puzzling symptom, \"speaker\": the role of the person who speaks first (one or two words), \"opening\": what that person says to her, ending in the question they need answered, \"facts\": [three objects {\"value\": short figure or term, \"label\": what it is, marking assumptions as such}], \"job\": one sentence starting with \"Your job:\"}.";
+    const prompt = CASE_RULES + "\n\n" + CASE_FORMAT + "\n\nHeadline he/she brought:\n\"\"\"" + headline + "\"\"\"\n\nWho is in the room: " + who + ".\n\nReply with only a JSON object with these fields: {\"title\": short case title, \"when\": time and place, \"scene\": 2-3 sentences setting the scene and the puzzling symptom, \"speaker\": the role of the person who speaks first (one or two words), \"opening\": what that person says to him/her, ending in the question they need answered, \"facts\": [three objects {\"value\": short figure or term, \"label\": what it is, marking assumptions as such}], \"job\": one sentence starting with \"Your job:\"}.";
     let c;
     try { c = await brSample.json(prompt, {modelTier:"default"}); }
     catch (e) { return showError(body, e); }
     if (!c || !c.opening) return showError(body, {code:"invalid_json"});
     brState = {headline, who, c, turns:[], answers:0};
-    const sys = CASE_RULES + "\n\nThe case:\nTitle: " + c.title + "\nWhen: " + c.when + "\nScene: " + c.scene + "\nFacts: " + (c.facts || []).map(f => f.value + " (" + f.label + ")").join("; ") + "\n\nYou play the people in the room (" + who + "), led by the " + c.speaker + ". Stay in character. Reply in at most four sentences, one question at a time. Push back on vague answers, ask for numbers and for a clear recommendation, and let executives disagree when realistic. Never name the course’s concepts or frameworks yourself and never give hints. After her fifth answer, move the meeting towards a decision.\n\nThe " + c.speaker + " has just opened with: \"" + c.opening + "\"";
+    const sys = CASE_RULES + "\n\nThe case:\nTitle: " + c.title + "\nWhen: " + c.when + "\nScene: " + c.scene + "\nFacts: " + (c.facts || []).map(f => f.value + " (" + f.label + ")").join("; ") + "\n\nYou play the people in the room (" + who + "), led by the " + c.speaker + ". Stay in character. Reply in at most four sentences, one question at a time. Push back on vague answers, ask for numbers and for a clear recommendation, and let executives disagree when realistic. Never name the course’s concepts or frameworks yourself and never give hints. After his/her fifth answer, move the meeting towards a decision.\n\nThe " + c.speaker + " has just opened with: \"" + c.opening + "\"";
     brState.sys = sys;
     renderMeeting(body);
   }
@@ -574,7 +591,7 @@ h1 em{font-style:italic;color:var(--accent)}
     const c = brState.c;
     const transcript = [c.speaker + ": " + c.opening, ...brState.turns.map(t => (t.role === "user" ? "Her: " : c.speaker + ": ") + t.content)].join("\n\n");
     body.append(el("section", {class:"panel", style:"max-width:820px;margin-top:16px"}, el("p", null, "Writing your fluency profile…")));
-    const prompt = CASE_RULES + "\n\nThe case was: " + c.title + ". " + c.scene + "\n\nTranscript:\n" + transcript + "\n\nStep out of character and write her fluency profile. Be warm, honest and specific; credit only what she really did. Reply with only a JSON object: {\"verdict\": one or two sentences, \"used\": [names of core frameworks or concepts she used on her own, from the lists above], \"missed\": [up to three objects {\"name\": a framework or concept from the lists, \"why\": one sentence on how it would have strengthened her case}], \"strengths\": [two or three short phrases where her language already sounded like a principal’s], \"next\": one sentence: the single most important thing to practise next}.";
+    const prompt = CASE_RULES + "\n\nThe case was: " + c.title + ". " + c.scene + "\n\nTranscript:\n" + transcript + "\n\nStep out of character and write his/her fluency profile. Be warm, honest and specific; credit only what he/she really did. Reply with only a JSON object: {\"verdict\": one or two sentences, \"used\": [names of core frameworks or concepts he/she used on his/her own, from the lists above], \"missed\": [up to three objects {\"name\": a framework or concept from the lists, \"why\": one sentence on how it would have strengthened his/her case}], \"strengths\": [two or three short phrases where his/her language already sounded like a principal’s], \"next\": one sentence: the single most important thing to practise next}.";
     let p;
     try { p = await brSample.json(prompt, {modelTier:"default"}); }
     catch (e) { body.lastChild.replaceChildren(el("p", null, "The profile couldn’t be written (" + (e.code || "error") + "). Try again.")); return; }
