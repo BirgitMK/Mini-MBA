@@ -1,5 +1,5 @@
 // Mini-MBA service worker. Change VERSION whenever you upload a new index.html.
-const VERSION = "2026-12-02-5";
+const VERSION = "2026-12-02-7";
 const CACHE = "mini-mba-" + VERSION;
 const FILES = [
   "./",
@@ -31,7 +31,7 @@ self.addEventListener("fetch", e => {
   if (req.method !== "GET" || new URL(req.url).origin !== location.origin) return;
   if (req.mode === "navigate") {
     // Page: try the network first so updates arrive, fall back to the cached copy offline.
-    e.respondWith(fetch(req).then(r => { const copy = r.clone(); caches.open(CACHE).then(c => c.put("index.html", copy)); return r; }).catch(() => caches.match("index.html")));
+    e.respondWith(fetch(req, {cache:"no-cache"}).then(r => { const copy = r.clone(); caches.open(CACHE).then(c => c.put("index.html", copy)); return r; }).catch(() => caches.match("index.html")));
     return;
   }
   e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(r => { const copy = r.clone(); caches.open(CACHE).then(c => c.put(req, copy)); return r; })));
