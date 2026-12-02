@@ -1,0 +1,28 @@
+{
+  "name": "Mini-MBA: Cyber expert to C-level advisor",
+  "short_name": "Mini-MBA",
+  "description": "A case course that makes cyber experts fluent in business language.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#051C2C",
+  "theme_color": "#051C2C",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
